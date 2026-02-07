@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PasteLAN - 局域网代码同步</title>
+  
+  <!-- Monaco Editor -->
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs/loader.js"></script>
+  
+  <!-- Prism.js 代码高亮 -->
+  <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-javascript.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-java.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-go.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-rust.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-json.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-markdown.min.js"></script>
+  
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-tertiary: #21262d;
+      --border: #30363d;
+      --text-primary: #c9d1d9;
+      --text-secondary: #8b949e;
+      --accent: #58a6ff;
+      --accent-hover: #79c0ff;
+      --success: #238636;
+      --warning: #f85149;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      height: 100vh;
+      overflow: hidden;
+    }
+    
+    .container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    
+    /* 头部 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    
+    .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: linear-gradient(135deg, var(--accent), #a371f7);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+      transition: background 0.3s;
+    }
+    
+    .status-dot.connected {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+    
+    .users-count {
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: var(--bg-tertiary);
+      padding: 4px 10px;
+      border-radius: 12px;
+    }
+    
+    /* 主内容区 */
+    .main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    
+    /* 编辑器区域 */
+    .editor-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      min-width: 0;
+    }
+    
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    
+    .toolbar-btn {
+      padding: 6px 12px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    
+    .toolbar-btn:hover {
+      background: var(--border);
+      border-color: var(--accent);
+    }
+    
+    .toolbar-btn.primary {
+      background: var(--success);
+      border-color: var(--success);
+      color: white;
+    }
+    
+    .toolbar-btn.primary:hover {
+      opacity: 0.9;
+    }
+    
+    select {
+      padding: 6px 10px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    
+    .editor-container {
+      flex: 1;
+      position: relative;
+    }
+    
+    #monaco-editor {
+      width: 100%;
+      height: 100%;
+    }
+    
+    /* 移动端文本输入 */
+    .mobile-input {
+      display: none;
+      width: 100%;
+      height: 100%;
+      min-height: 200px;
+      padding: 12px;
+      background: var(--bg-primary);
+      border: none;
+      color: var(--text-primary);
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      resize: none;
+      outline: none;
+      overflow-y: auto;
+    }
+    
+    /* 消息区域 */
+    .messages-section {
+      width: 400px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-secondary);
+    }
+    
+    .messages-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .clear-btn {
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+    
+    .clear-btn:hover {
+      color: var(--warning);
+      background: rgba(248, 81, 73, 0.1);
+    }
+    
+    .messages-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+    
+    .message-item {
+      margin-bottom: 16px;
+      animation: fadeIn 0.3s ease;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .message-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    
+    .message-from {
+      font-weight: 500;
+      color: var(--accent);
+    }
+    
+    .message-time {
+      color: var(--text-secondary);
+    }
+    
+    .message-tag {
+      font-size: 10px;
+      padding: 2px 6px;
+      background: var(--bg-tertiary);
+      border-radius: 4px;
+      color: var(--text-secondary);
+    }
+    
+    .message-content {
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    
+    .code-block {
+      margin: 0 !important;
+      padding: 12px !important;
+      background: var(--bg-primary) !important;
+      font-size: 13px !important;
+      line-height: 1.5 !important;
+      overflow-x: auto;
+    }
+    
+    .text-content {
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    
+    .message-actions {
+      display: flex;
+      gap: 8px;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-tertiary);
+    }
+    
+    .action-btn {
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.2s;
+    }
+    
+    .action-btn:hover {
+      color: var(--accent);
+      background: rgba(88, 166, 255, 0.1);
+    }
+    
+    .system-message {
+      text-align: center;
+      padding: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    
+    /* 空状态 */
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-secondary);
+    }
+    
+    .empty-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+      opacity: 0.5;
+    }
+    
+    /* 提示条 */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14px;
+      z-index: 1000;
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+    
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    
+    .toast.success {
+      border-color: var(--success);
+      color: var(--success);
+    }
+    
+    /* 响应式 */
+    @media (max-width: 900px) {
+      .messages-section {
+        width: 300px;
+      }
+    }
+    
+    @media (max-width: 768px) {
+      .main {
+        flex-direction: column;
+      }
+      
+      .editor-section {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        height: 50%;
+      }
+      
+      #monaco-editor {
+        display: none;
+      }
+      
+      .mobile-input {
+        display: block;
+      }
+      
+      .messages-section {
+        width: 100%;
+        height: 50%;
+      }
+      
+      .editor-toolbar {
+        padding: 8px;
+      }
+      
+      .toolbar-btn span {
+        display: none;
+      }
+      
+      .toolbar-btn {
+        padding: 8px;
+      }
+    }
+    
+    /* 滚动条 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: var(--bg-primary);
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="logo">
+        <div class="logo-icon">📋</div>
+        <span>PasteLAN</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <span class="users-count" id="usersCount">👤 1人</span>
+        <div class="status">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">连接中...</span>
+        </div>
+      </div>
+    </header>
+    
+    <main class="main">
+      <section class="editor-section">
+        <div class="editor-toolbar">
+          <button class="toolbar-btn primary" onclick="sendCode()">
+            📤 <span>发送代码</span>
+          </button>
+          <button class="toolbar-btn" onclick="sendText()">
+            💬 <span>发送文本</span>
+          </button>
+          <select id="languageSelect" onchange="changeLanguage()">
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="python">Python</option>
+            <option value="java">Java</option>
+            <option value="go">Go</option>
+            <option value="rust">Rust</option>
+            <option value="json">JSON</option>
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+            <option value="sql">SQL</option>
+            <option value="bash">Bash</option>
+            <option value="markdown">Markdown</option>
+            <option value="plaintext">纯文本</option>
+          </select>
+          <button class="toolbar-btn" onclick="formatCode()">
+            ✨ <span>格式化</span>
+          </button>
+          <button class="toolbar-btn" onclick="clearEditor()">
+            🗑️ <span>清空</span>
+          </button>
+        </div>
+        <div class="editor-container">
+          <div id="monaco-editor"></div>
+          <textarea class="mobile-input" id="mobileInput" placeholder="在此输入代码...
+
+快捷键:
+Ctrl+Enter = 发送代码
+Ctrl+Shift+Enter = 发送文本"></textarea>
+        </div>
+      </section>
+      
+      <section class="messages-section">
+        <div class="messages-header">
+          <span>📨 消息历史</span>
+          <span class="clear-btn" onclick="clearHistory()">清空历史</span>
+        </div>
+        <div class="messages-list" id="messagesList">
+          <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <div>暂无消息</div>
+            <div style="font-size: 12px; margin-top: 8px;">在左侧编辑器输入代码后发送</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // 全局变量
+    let editor = null;
+    let ws = null;
+    let reconnectTimer = null;
+    let myId = null;
+    let isMobile = window.innerWidth <= 768;
+    
+    // 检测语言
+    function detectLanguage(code) {
+      if (!code) return 'plaintext';
+      if (/^\s*\{[\s\S]*\}\s*$/.test(code) || /^\s*\[[\s\S]*\]\s*$/.test(code)) {
+        try { JSON.parse(code); return 'json'; } catch(e) {}
+      }
+      if (code.includes('import ') && code.includes('from ')) return 'typescript';
+      if (code.includes('def ') && code.includes(':')) return 'python';
+      if (code.includes('func ') && code.includes('{')) return 'go';
+      if (code.includes('function') || code.includes('const ') || code.includes('let ')) return 'javascript';
+      if (code.includes('public class') || code.includes('private class')) return 'java';
+      if (code.includes('fn ') && code.includes('{')) return 'rust';
+      if (code.includes('<!DOCTYPE html>') || code.includes('<html>')) return 'html';
+      if (code.includes('SELECT ') && code.includes('FROM ')) return 'sql';
+      return 'plaintext';
+    }
+    
+    // 初始化 Monaco Editor
+    function initMonaco() {
+      if (isMobile) return;
+      
+      require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.44.0/min/vs' }});
+      require(['vs/editor/editor.main'], function() {
+        editor = monaco.editor.create(document.getElementById('monaco-editor'), {
+          value: '',
+          language: 'javascript',
+          theme: 'vs-dark',
+          fontSize: 14,
+          fontFamily: 'SF Mono, Monaco, monospace',
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          automaticLayout: true,
+          tabSize: 2,
+          insertSpaces: true,
+          lineNumbers: 'on',
+          renderLineHighlight: 'line',
+          padding: { top: 12 },
+        });
+        
+        // 快捷键
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, sendCode);
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, sendText);
+      });
+    }
+    
+    // WebSocket 连接
+    function connect() {
+      // 如果已有连接且未关闭，先关闭
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${location.host}`;
+      console.log('Connecting to WebSocket:', wsUrl);
+      
+      ws = new WebSocket(wsUrl);
+      
+      ws.onopen = () => {
+        reconnectAttempts = 0;
+        updateStatus(true);
+        showToast('🟢 已连接到服务器', 'success');
+        
+        // 发送设备信息
+        const deviceInfo = {
+          type: 'register',
+          data: {
+            name: isMobile ? '📱 手机' : '💻 PC',
+            device: navigator.userAgent.includes('Mobile') ? 'mobile' : 'desktop'
+          }
+        };
+        ws.send(JSON.stringify(deviceInfo));
+        
+        // 同步后台期间错过的消息（通过 localStorage 广播机制）
+        syncMissedMessages();
+        
+        // 启动心跳
+        startHeartbeat();
+      };
+      
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          handleMessage(msg);
+          
+          // 如果页面在后台，将消息存入 localStorage 以便其他标签页同步
+          if (document.hidden && (msg.type === 'code' || msg.type === 'text')) {
+            storeMessageForSync(msg);
+          }
+        } catch(e) {
+          console.error('消息解析失败:', e);
+        }
+      };
+      
+      ws.onclose = (event) => {
+        updateStatus(false);
+        stopHeartbeat();
+        
+        // 计算重连延迟（指数退避）
+        reconnectAttempts = (reconnectAttempts || 0) + 1;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts - 1), 30000);
+        
+        console.log(`WebSocket 关闭，${delay/1000}秒后重连... (尝试 ${reconnectAttempts})`);
+        reconnectTimer = setTimeout(connect, delay);
+      };
+      
+      ws.onerror = (err) => {
+        console.error('WebSocket 错误:', err);
+        updateStatus(false);
+      };
+    }
+    
+    // 心跳机制（后台友好的方式）
+    let lastPingTime = 0;
+    function startHeartbeat() {
+      stopHeartbeat();
+      
+      function ping() {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        
+        const now = Date.now();
+        // 避免过于频繁的心跳
+        if (now - lastPingTime < 25000) {
+          window.pingTimeout = setTimeout(ping, 5000);
+          return;
+        }
+        
+        lastPingTime = now;
+        ws.send(JSON.stringify({ type: 'ping', time: now }));
+        
+        // 动态调整心跳间隔：前台 30秒，后台 60秒
+        const interval = document.hidden ? 60000 : 30000;
+        window.pingTimeout = setTimeout(ping, interval);
+      }
+      
+      window.pingTimeout = setTimeout(ping, 30000);
+    }
+    
+    function stopHeartbeat() {
+      if (window.pingTimeout) {
+        clearTimeout(window.pingTimeout);
+        window.pingTimeout = null;
+      }
+    }
+    
+    // 跨标签页消息同步（解决后台标签页收不到消息的问题）
+    function storeMessageForSync(msg) {
+      try {
+        const pending = JSON.parse(localStorage.getItem('pastelan_pending') || '[]');
+        pending.push({ ...msg, syncTime: Date.now() });
+        // 只保留最近 20 条待同步消息
+        while (pending.length > 20) pending.shift();
+        localStorage.setItem('pastelan_pending', JSON.stringify(pending));
+      } catch(e) {}
+    }
+    
+    function syncMissedMessages() {
+      try {
+        const pending = JSON.parse(localStorage.getItem('pastelan_pending') || '[]');
+        const now = Date.now();
+        // 只同步 5 分钟内的消息
+        const validPending = pending.filter(m => now - m.syncTime < 300000);
+        
+        if (validPending.length > 0) {
+          console.log(`同步 ${validPending.length} 条后台消息`);
+          validPending.forEach(msg => {
+            // 避免重复添加已显示的消息
+            if (!isMessageDisplayed(msg)) {
+              addMessage(msg);
+              showToast(`📨 后台收到来自 ${msg.data.from} 的消息`, 'success');
+            }
+          });
+          localStorage.removeItem('pastelan_pending');
+        }
+      } catch(e) {}
+    }
+    
+    function isMessageDisplayed(msg) {
+      // 简单去重：检查最近的消息时间
+      const messages = document.querySelectorAll('.message-time');
+      const msgTime = new Date(msg.data.time).toLocaleTimeString('zh-CN');
+      for (const el of messages) {
+        if (el.textContent === msgTime) return true;
+      }
+      return false;
+    }
+    
+    // 监听页面可见性变化
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        // 页面进入后台：降低心跳频率
+        console.log('页面进入后台，降低心跳频率');
+        stopHeartbeat();
+        // 延长心跳间隔到 60 秒
+        window.pingTimeout = setTimeout(function ping() {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'ping', time: Date.now() }));
+            window.pingTimeout = setTimeout(ping, 60000);
+          }
+        }, 60000);
+      } else {
+        // 页面回到前台：立即检查连接并同步消息
+        console.log('页面回到前台，检查连接');
+        if (!ws || ws.readyState === WebSocket.CLOSED) {
+          connect();
+        } else if (ws.readyState === WebSocket.OPEN) {
+          startHeartbeat();
+          syncMissedMessages();
+        }
+      }
+    });
+    
+    // 处理消息
+    function handleMessage(msg) {
+      switch(msg.type) {
+        case 'connected':
+          myId = msg.data.id;
+          break;
+          
+        case 'users':
+          document.getElementById('usersCount').textContent = `👤 ${msg.data.length}人`;
+          break;
+          
+        case 'code':
+        case 'text':
+          addMessage(msg);
+          saveToHistory(msg);
+          showToast(`📨 收到来自 ${msg.data.from} 的消息`, 'success');
+          break;
+          
+        case 'system':
+          addSystemMessage(msg.data.message);
+          break;
+      }
+    }
+    
+    // 更新连接状态
+    function updateStatus(connected) {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      if (connected) {
+        dot.classList.add('connected');
+        text.textContent = '已连接';
+      } else {
+        dot.classList.remove('connected');
+        text.textContent = '未连接';
+      }
+    }
+    
+    // 获取编辑器内容
+    function getEditorContent() {
+      if (isMobile) {
+        return document.getElementById('mobileInput').value;
+      }
+      return editor ? editor.getValue() : '';
+    }
+    
+    // 设置编辑器内容
+    function setEditorContent(content) {
+      if (isMobile) {
+        document.getElementById('mobileInput').value = content;
+      } else if (editor) {
+        editor.setValue(content);
+      }
+    }
+    
+    // 发送代码
+    function sendCode() {
+      const content = getEditorContent().trim();
+      if (!content) {
+        showToast('⚠️ 内容不能为空');
+        return;
+      }
+      
+      const language = document.getElementById('languageSelect').value;
+      const msg = {
+        type: 'code',
+        data: { content, language }
+      };
+      
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(msg));
+        showToast('✅ 代码已发送', 'success');
+      } else {
+        showToast('❌ 未连接到服务器');
+      }
+    }
+    
+    // 发送文本
+    function sendText() {
+      const content = getEditorContent().trim();
+      if (!content) {
+        showToast('⚠️ 内容不能为空');
+        return;
+      }
+      
+      const msg = {
+        type: 'text',
+        data: { content }
+      };
+      
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(msg));
+        showToast('✅ 文本已发送', 'success');
+      } else {
+        showToast('❌ 未连接到服务器');
+      }
+    }
+    
+    // 切换语言
+    function changeLanguage() {
+      const lang = document.getElementById('languageSelect').value;
+      if (editor && !isMobile) {
+        monaco.editor.setModelLanguage(editor.getModel(), lang);
+      }
+    }
+    
+    // 格式化代码（简化版）
+    function formatCode() {
+      if (isMobile) {
+        showToast('⚠️ 移动端不支持格式化');
+        return;
+      }
+      if (editor) {
+        editor.getAction('editor.action.formatDocument').run();
+        showToast('✨ 格式化完成', 'success');
+      }
+    }
+    
+    // 清空编辑器
+    function clearEditor() {
+      setEditorContent('');
+      showToast('🗑️ 已清空');
+    }
+    
+    // 消息存储（用于复制和编辑）
+    const messageStore = new Map();
+    let messageIdCounter = 0;
+    
+    // 添加消息到列表
+    function addMessage(msg, prepend = false) {
+      const list = document.getElementById('messagesList');
+      
+      // 移除空状态
+      if (list.querySelector('.empty-state')) {
+        list.innerHTML = '';
+      }
+      
+      const item = document.createElement('div');
+      item.className = 'message-item';
+      
+      // 生成唯一 ID 存储消息内容
+      const msgId = 'msg_' + (++messageIdCounter);
+      messageStore.set(msgId, {
+        content: msg.data.content,
+        language: msg.data.language || ''
+      });
+      
+      const time = new Date(msg.data.time).toLocaleTimeString('zh-CN', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+      
+      let contentHtml = '';
+      if (msg.type === 'code') {
+        const lang = msg.data.language || 'plaintext';
+        const escaped = msg.data.content
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        contentHtml = `<pre class="code-block language-${lang}"><code>${escaped}</code></pre>`;
+      } else {
+        contentHtml = `<div class="text-content">${escapeHtml(msg.data.content)}</div>`;
+      }
+      
+      item.innerHTML = `
+        <div class="message-header">
+          <span class="message-from">${escapeHtml(msg.data.from || '未知')}</span>
+          <span class="message-tag">${msg.type === 'code' ? '代码' : '文本'}</span>
+          <span class="message-time">${time}</span>
+        </div>
+        <div class="message-content">${contentHtml}</div>
+        <div class="message-actions">
+          <span class="action-btn" data-msg-id="${msgId}" onclick="copyMessage(this)">
+            📋 复制
+          </span>
+          <span class="action-btn" data-msg-id="${msgId}" onclick="loadToEditor(this)">
+            ✏️ 编辑
+          </span>
+        </div>
+      `;
+      
+      if (prepend) {
+        list.insertBefore(item, list.firstChild);
+      } else {
+        list.appendChild(item);
+      }
+      
+      // 代码高亮
+      item.querySelectorAll('pre code').forEach((block) => {
+        Prism.highlightElement(block);
+      });
+      
+      // 滚动到底部
+      list.scrollTop = list.scrollHeight;
+    }
+    
+    // 添加系统消息
+    function addSystemMessage(text) {
+      const list = document.getElementById('messagesList');
+      if (list.querySelector('.empty-state')) return;
+      
+      const item = document.createElement('div');
+      item.className = 'system-message';
+      item.textContent = text;
+      list.appendChild(item);
+      list.scrollTop = list.scrollHeight;
+    }
+    
+    // 复制消息
+    async function copyMessage(btn) {
+      const msgId = btn.getAttribute('data-msg-id');
+      const msg = messageStore.get(msgId);
+      
+      if (!msg) {
+        showToast('❌ 消息不存在');
+        return;
+      }
+      
+      try {
+        // 尝试使用现代 Clipboard API
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(msg.content);
+        } else {
+          // 降级方案：使用 execCommand
+          const textarea = document.createElement('textarea');
+          textarea.value = msg.content;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          
+          const success = document.execCommand('copy');
+          document.body.removeChild(textarea);
+          
+          if (!success) throw new Error('execCommand failed');
+        }
+        
+        // 成功反馈
+        const original = btn.innerHTML;
+        btn.innerHTML = '✅ 已复制';
+        showToast('📋 已复制到剪贴板', 'success');
+        setTimeout(() => btn.innerHTML = original, 1500);
+        
+      } catch (err) {
+        console.error('复制失败:', err);
+        showToast('❌ 复制失败，请手动复制');
+      }
+    }
+    
+    // 加载到编辑器
+    function loadToEditor(btn) {
+      const msgId = btn.getAttribute('data-msg-id');
+      const msg = messageStore.get(msgId);
+      
+      if (!msg) {
+        showToast('❌ 消息不存在');
+        return;
+      }
+      
+      setEditorContent(msg.content);
+      if (msg.language && document.getElementById('languageSelect')) {
+        document.getElementById('languageSelect').value = msg.language;
+        changeLanguage();
+      }
+      showToast('✅ 已加载到编辑器', 'success');
+    }
+    
+    // 清空历史
+    function clearHistory() {
+      document.getElementById('messagesList').innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <div>暂无消息</div>
+          <div style="font-size: 12px; margin-top: 8px;">在左侧编辑器输入代码后发送</div>
+        </div>
+      `;
+      localStorage.removeItem('pastelan_history');
+      showToast('🗑️ 历史已清空');
+    }
+    
+    // 保存到历史
+    function saveToHistory(msg) {
+      try {
+        const history = JSON.parse(localStorage.getItem('pastelan_history') || '[]');
+        history.push({ ...msg, savedAt: Date.now() });
+        // 只保留最近 50 条
+        if (history.length > 50) history.shift();
+        localStorage.setItem('pastelan_history', JSON.stringify(history));
+      } catch(e) {}
+    }
+    
+    // 加载历史
+    function loadHistory() {
+      try {
+        const history = JSON.parse(localStorage.getItem('pastelan_history') || '[]');
+        if (history.length > 0) {
+          const list = document.getElementById('messagesList');
+          list.innerHTML = '';
+          history.forEach(msg => addMessage(msg));
+        }
+      } catch(e) {}
+    }
+    
+    // 工具函数
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+    
+    function showToast(message, type = '') {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = 'toast ' + type;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+    
+    // 监听窗口大小变化
+    window.addEventListener('resize', () => {
+      const newIsMobile = window.innerWidth <= 768;
+      if (newIsMobile !== isMobile) {
+        location.reload();
+      }
+    });
+    
+    // 移动端快捷键
+    document.getElementById('mobileInput')?.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.key === 'Enter') {
+        e.preventDefault();
+        sendCode();
+      } else if (e.ctrlKey && e.shiftKey && e.key === 'Enter') {
+        e.preventDefault();
+        sendText();
+      }
+    });
+    
+    // 初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      initMonaco();
+      loadHistory();
+      connect();
+    });
+    
+    // 页面关闭时清理
+    window.addEventListener('beforeunload', () => {
+      if (ws) ws.close();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      stopHeartbeat();
+    });
+    
+    // 监听其他标签页发送的消息同步事件
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'pastelan_sync' && e.newValue) {
+        try {
+          const msg = JSON.parse(e.newValue);
+          if (!document.hidden && msg.type && msg.data) {
+            addMessage(msg);
+            showToast(`📨 收到来自 ${msg.data.from} 的消息`, 'success');
+          }
+        } catch(err) {}
+      }
+    });
+  </script>
+</body>
+</html>
